@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إقامتي</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<style>
+:root{--bg:#f4ead5;--card:#fffaf0;--tx:#2b2418;--mut:#7a6e58;--ac:#1d4e7a;--bd:#e3d2ad;--gold:#b8892b;--ok:#15803d;--wn:#b45309;--er:#b91c1c}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,"Segoe UI",Tahoma,sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:18px 16px 200px}
+.brand{display:flex;align-items:center;gap:12px}.brand svg{width:48px;height:48px}.brand b{font-size:26px;color:var(--ac)}
+h1{font-size:20px;margin:14px 0 2px}h2{font-size:16px;margin:22px 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin:10px 0}
+.mut{color:var(--mut);font-size:14px}
+input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-size:16px}
+input[type=date]{box-sizing:border-box;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-size:16px;font-family:inherit}
+select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-size:16px;font-family:inherit}
+button{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;cursor:pointer}
+button:disabled{opacity:.5}button.sec{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+.big{font-size:19px;font-weight:600;text-align:center}.ok{color:var(--ok)}.wn{color:var(--wn)}.er{color:var(--er)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:0}
+.acts{display:flex;gap:6px;flex-shrink:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}.num{font-size:30px;font-weight:700;color:var(--ac)}
+.daybar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.meals{display:grid;gap:10px;margin-top:10px}.meals button{width:100%;font-size:19px;padding:16px}
+.mbtn{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mbtn button{padding:14px 6px}
+@media print{button,.noprint{display:none!important}}
+.qr{text-align:center}.qr svg{width:100%;max-width:140px;height:auto}.url{direction:ltr;font-size:10px;word-break:break-all;color:var(--mut)}
+.res{border-radius:12px;padding:16px;text-align:center;font-size:20px;font-weight:700;margin:10px 0}
+.res.ok{background:#dcfce7;color:var(--ok)}.res.wn{background:#ffedd5;color:var(--wn)}.res.er{background:#fee2e2;color:var(--er)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+/* ===== ضع هنا رابط الـ Web App الخاص بك (ينتهي بـ /exec) ===== */
+const API="https://script.google.com/macros/s/AKfycbxrpM7jiTkhSBzpMZsPhpsO67O357LkQBVtz33kiuLoRxwdjWCgQjYMeEYrzCkQz24QHQ/exec";
+/* ================================================================ */
+window.google={script:{get run(){
+  let ok=()=>{},no=()=>{};
+  const p=new Proxy({},{get(_,k){
+    if(k==="withSuccessHandler")return f=>{ok=f;return p};
+    if(k==="withFailureHandler")return f=>{no=f;return p};
+    return(...args)=>{
+      fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn:k,args})})
+        .then(r=>r.json()).then(r=>{if(r&&r.__error)no(new Error(r.__error));else ok(r)}).catch(e=>no(e));
+    };
+  }});
+  return p;
+}}};
+const Q=new URLSearchParams(location.search);
+const H=/^[a-z0-9]{1,20}$/.test(Q.get("h")||"")?Q.get("h"):"",PAGE=Q.get("page")==="admin"?"admin":"",BASE=location.origin+location.pathname,MEALS={breakfast:"الفطار",lunch:"الغداء",dinner:"العشاء"};
+const LOGO='<svg viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#1d4e7a"/><circle cx="24" cy="17" r="6.5" fill="#e0b04a"/><path d="M6 40 24 21 42 40z" fill="#ecd9aa"/><path d="M24 21 42 40H24z" fill="#cfae6a"/><path d="M9 43.5h30" stroke="#e0b04a" stroke-width="2" stroke-linecap="round"/></svg>';
+const BAND='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 30"><g fill="none" stroke="#b8892b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="10" r="4.5"/><path d="M15 14.5V26M10 18h10"/><path d="M33 15Q45 5 57 15Q45 23 33 15z"/><circle cx="45" cy="15" r="2.8" fill="#b8892b"/><path d="M66 9l4-4 4 4 4-4 4 4 4-4M66 16l4-4 4 4 4-4 4 4 4-4M66 23l4-4 4 4 4-4 4 4 4-4"/><ellipse cx="105" cy="15" rx="5" ry="7"/><path d="M105 8v14M100 12l-5-3M110 12l5-3M100 19l-5 3M110 19l5 3"/></g></svg>';
+const WING='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 80"><g fill="none" stroke="#b8892b" stroke-opacity=".4" stroke-width="3" stroke-linecap="round"><path d="M182 38Q120 16 30 28M182 44Q125 30 42 46M182 50Q130 44 58 64"/><path d="M218 38Q280 16 370 28M218 44Q275 30 358 46M218 50Q270 44 342 64"/><circle cx="200" cy="42" r="15" fill="#e0b04a" fill-opacity=".45"/></g></svg>';
+const SCENE='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 260"><circle cx="400" cy="150" r="95" fill="#e0b04a" fill-opacity=".5"/><g fill="#b8892b"><path d="M80 260 230 90 380 260z" fill-opacity=".45"/><path d="M230 90 380 260H230z" fill-opacity=".3"/><path d="M260 260 430 60 600 260z" fill-opacity=".45"/><path d="M430 60 600 260H430z" fill-opacity=".3"/><path d="M540 260 640 150 740 260z" fill-opacity=".42"/><path d="M30 260V112L38 92 46 112V260z" fill-opacity=".5"/><path d="M754 260V112L762 92 770 112V260z" fill-opacity=".5"/></g><path d="M0 236q50-14 100 0t100 0t100 0t100 0t100 0t100 0t100 0t100 0V260H0z" fill="#1d4e7a" fill-opacity=".3"/><path d="M150 232q30 14 70 0z" fill="#8a5a1c" fill-opacity=".5"/><path d="M190 232V190L224 228z" fill="#f4ead5" fill-opacity=".7"/></svg>';
+const TILE='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100"><g fill="none" stroke="#b8892b" stroke-opacity=".26" stroke-width="1.4" stroke-linecap="round"><circle cx="35" cy="38" r="6"/><path d="M35 44V68M27 52h16"/><path d="M85 52Q105 36 125 52Q105 66 85 52z"/><circle cx="105" cy="52" r="4"/></g></svg>';
+const u=s=>'url("data:image/svg+xml,'+encodeURIComponent(s)+'")';
+document.head.insertAdjacentHTML("beforeend",`<style>.band{height:30px;margin:0 0 14px;border-top:2px solid var(--gold);border-bottom:2px solid var(--gold);background:${u(BAND)} repeat-x center/auto 100%}body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:${u(WING)} no-repeat center top 56px/min(92%,560px) auto,${u(SCENE)} no-repeat bottom center/max(100%,760px) auto,${u(TILE)} repeat 0 0/140px 100px}</style>`);
+
+const app=document.getElementById("app");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const head=t=>`<div class="band"></div><div class="brand">${LOGO}<b>إقامتي</b></div>${t?`<h1>${t}</h1>`:""}`;
+const call=(fn,...a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+const callRetry=async(fn,...a)=>{try{return await call(fn,...a)}catch(e){await new Promise(r=>setTimeout(r,1500+Math.random()*2500));return await call(fn,...a)}};
+const $=id=>document.getElementById(id);
+const nidn=s=>String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g,"");
+const todayS=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+
+/* ---------- النزيل ---------- */
+let GT=null,GN="",GH="",GHN="",GL=[],qrTick=0;
+async function guest(){
+  try{GL=await call("hotelsList")}catch(e){GL=[]}
+  if(!GL.length){app.innerHTML=head("")+'<div class="card big er">لا توجد فنادق متاحة حاليًا</div>';return}
+  loginGuest("");
+}
+function loginGuest(err){
+  GT=null;qrTick++;
+  const pre=GL.some(x=>x.id===H)?H:"";
+  app.innerHTML=head("دخول النزلاء")+`<div class="card"><label>الفندق</label><select id="hsel">${pre?"":'<option value="">اختر الفندق</option>'}${GL.map(x=>`<option value="${esc(x.id)}"${x.id===pre?" selected":""}>${esc(x.name)}</option>`).join("")}</select><label>الاسم رباعي</label><input type="text" id="n" placeholder="الاسم كما في قائمة الفندق"><label>الرقم القومي</label><input type="text" id="d" inputmode="numeric" maxlength="14" placeholder="14 رقمًا"><button id="go" style="width:100%">دخول</button></div><div id="st">${err?`<div class="card big wn">${err}</div>`:""}</div>`;
+  const msg=(c,t)=>$("st").innerHTML=`<div class="card big ${c}">${t}</div>`;
+  $("go").onclick=async()=>{
+    const hid=$("hsel").value,n=$("n").value.trim(),d=nidn($("d").value);
+    if(!hid)return msg("wn","اختر الفندق.");
+    if(!n||d.length!==14)return msg("wn","اكتب الاسم والرقم القومي (14 رقمًا).");
+    $("go").disabled=true;
+    try{
+      const x=await callRetry("guestLogin",hid,n,d);
+      if(x.s==="nomatch"){$("go").disabled=false;return msg("er","✕ البيانات غير مطابقة")}
+      if(x.s==="locked"){$("go").disabled=false;return msg("er","✕ محاولات كثيرة، حاول لاحقًا أو تواصل مع الاستقبال")}
+      if(x.s!=="ok"){$("go").disabled=false;return msg("wn","راجع البيانات المدخلة.")}
+      GT=x.gt;GN=x.name;GH=hid;GHN=(GL.find(h=>h.id===hid)||{}).name||"";mealsView();
+    }catch(e){$("go").disabled=false;msg("wn","تعذّر الإرسال، حاول مرة أخرى.")}
+  };
+}
+function mealsView(){
+  qrTick++;
+  app.innerHTML=head(esc(GHN))+`<div class="card"><div class="big">أهلاً ${esc(GN)}</div><div class="mut" style="text-align:center">اختر الوجبة لعرض كود QR الخاص بها</div><div class="meals"><button data-m="breakfast">🍳 وجبة الفطار</button><button data-m="lunch">🍽️ وجبة الغداء</button><button data-m="dinner">🌙 وجبة العشاء</button></div></div><div id="qb"></div><p><button class="sec" id="lo">خروج</button></p>`;
+  $("lo").onclick=()=>loginGuest("");
+  document.querySelectorAll(".meals button").forEach(b=>b.onclick=()=>showQR(b.dataset.m));
+}
+async function showQR(meal){
+  const my=++qrTick,box=$("qb");
+  box.innerHTML='<div class="card big wn">⏳ جارٍ تجهيز الكود…</div>';
+  try{
+    const x=await callRetry("guestQR",GH,GT,meal);
+    if(my!==qrTick)return;
+    if(x.s==="used")return box.innerHTML=`<div class="card big ok">✓ تم استلام وجبة ${MEALS[meal]} اليوم<br><span class="mut">لا يمكن استلام نفس الوجبة مرتين في اليوم.</span></div>`;
+    if(x.s!=="ok")return box.innerHTML='<div class="card big er">✕ تعذّر إصدار الكود</div>';
+    const q=qrcode(0,"M");q.addData(x.code);q.make();
+    box.innerHTML=`<div class="card qr"><h1 style="font-size:22px">وجبة ${MEALS[meal]}</h1><div style="max-width:300px;margin:10px auto">${q.createSvgTag(6,0).replace("<svg",'<svg style="max-width:300px;width:100%;height:auto"')}</div><div class="big">أظهر هذا الكود للموظف</div><div class="mut">صالح اليوم ولمرة واحدة فقط</div></div>`;
+    let tries=0;
+    const poll=async()=>{
+      if(my!==qrTick||tries++>=8)return;
+      if(document.hidden){setTimeout(poll,15000);return}
+      try{
+        const y=await call("guestQR",GH,GT,meal);
+        if(my!==qrTick)return;
+        if(y.s==="used"){box.innerHTML=`<div class="card big ok">✓ تم استلام وجبة ${MEALS[meal]}<br><span class="mut">بالهناء والشفاء</span></div>`;return}
+      }catch(e){}
+      setTimeout(poll,15000+Math.random()*4000);
+    };
+    setTimeout(poll,12000);
+  }catch(e){
+    if(my!==qrTick)return;
+    if(String(e&&e.message||"").indexOf("auth")>=0)return loginGuest("انتهت الجلسة، ادخل بياناتك مرة أخرى.");
+    box.innerHTML='<div class="card big wn">تعذّر الاتصال، حاول مرة أخرى.</div>';
+  }
+}
+
+/* ---------- الأدمن ---------- */
+let token=null,info=null,cur=null,timer=null,rows=[],selDay=null;
+let scanner=null,scanMeal=null,scanBusy=false,lastCode="",lastAt=0;
+try{token=sessionStorage.getItem("tk")}catch(e){}
+function logout(msg){stopScan();token=null;info=null;selDay=null;clearTimeout(timer);try{sessionStorage.removeItem("tk")}catch(e){}loginView(msg)}
+function loginView(err){
+  app.innerHTML=head("دخول الأدمن")+`<div class="card"><label>اسم المستخدم</label><input type="text" id="u" autocapitalize="none"><label>كلمة المرور</label><input type="password" id="p"><button id="in" style="width:100%">دخول</button><div class="er" id="er">${err||""}</div></div><div class="mut">الحسابات يضيفها المسؤول العام فقط.</div>`;
+  $("in").onclick=async()=>{
+    $("in").disabled=true;
+    try{const x=await call("login",$("u").value,$("p").value);
+      if(x.token){token=x.token;try{sessionStorage.setItem("tk",token)}catch(e){}return start()}
+      loginView(x.err==="locked"?"محاولات كثيرة، حاول بعد 10 دقائق.":"اسم المستخدم أو كلمة المرور غير صحيحة.");
+    }catch(e){loginView("حدث خطأ، حاول مرة أخرى.")}
+  };
+}
+async function start(){
+  try{info=await call("adminInit",token)}catch(e){return logout("انتهت الجلسة، سجّل الدخول مرة أخرى.")}
+  if(!selDay)selDay=info.today||todayS();
+  if(!cur||!info.hotels.some(x=>x.id===cur))cur=info.hotels.length?info.hotels[0].id:null;
+  page();
+}
+function page(){
+  stopScan();clearTimeout(timer);const sup=info.role==="super";
+  app.innerHTML=head(sup?"لوحة المسؤول العام":"لوحة الأدمن")+`<h2>الفنادق</h2><div class="card" id="hs">${info.hotels.length?"":'<div class="mut">لا يوجد فنادق بعد.</div>'}</div><div id="hd"></div><p><button class="sec" id="out">خروج</button></p>`;
+  const hs=$("hs");
+  info.hotels.forEach(x=>{
+    const w=document.createElement("span");w.style.cssText="display:inline-block;margin:0 0 8px 8px";
+    const b=document.createElement("button");b.textContent=x.name;b.className=x.id===cur?"":"sec";b.onclick=()=>{cur=x.id;page()};w.appendChild(b);
+    if(sup){const d=document.createElement("button");d.textContent="حذف";d.className="sec";d.style.cssText="margin-right:4px;color:var(--er);border-color:var(--er)";
+      d.onclick=async()=>{
+        if(d.dataset.c!=="1"){d.dataset.c="1";d.textContent="تأكيد الحذف؟";return}
+        d.disabled=true;d.textContent="جارٍ الحذف…";
+        try{await call("sDelHotel",token,x.id);if(cur===x.id)cur=null;start()}catch(e){d.disabled=false;d.textContent="فشل الحذف"}};
+      w.appendChild(d)}
+    hs.appendChild(w);
+  });
+  if(sup){
+    hs.insertAdjacentHTML("beforeend",`<div class="mut" style="margin-top:8px">إضافة فندق</div><input type="text" id="hn" placeholder="اسم الفندق"><input type="text" id="hi" placeholder="كود الفندق (حروف إنجليزية وأرقام فقط)" dir="ltr"><button id="ha">إضافة</button> <a href="${esc(info.sheet)}" target="_blank"><button class="sec">فتح الشيت</button></a><div class="url" style="margin-top:8px">رابط الأدمن: ${esc(BASE)}?page=admin</div>`);
+    $("ha").onclick=async()=>{
+      const name=$("hn").value.trim(),id=$("hi").value.toLowerCase().replace(/[^a-z0-9]/g,"");
+      if(!name||!id)return;$("ha").disabled=true;
+      try{await call("sAddHotel",token,id,name);cur=id;start()}catch(e){$("ha").disabled=false}
+    };
+  }
+  $("out").onclick=()=>logout();
+  if(cur)hotelView();
+}
+
+/* ---- سكان QR ---- */
+async function stopScan(){
+  if(!scanner)return;
+  const q=scanner;scanner=null;
+  try{await q.stop()}catch(e){}
+  try{q.clear()}catch(e){}
+}
+async function openScan(m){
+  scanMeal=m;lastCode="";lastAt=0;scanBusy=false;
+  $("sc").style.display="";$("sct").textContent="سكان وجبة "+MEALS[m];$("sr").innerHTML="";
+  await stopScan();
+  try{
+    scanner=new Html5Qrcode("rd");
+    await scanner.start({facingMode:"environment"},{fps:10,qrbox:240},onScan,()=>{});
+  }catch(e){
+    scanner=null;
+    $("sr").innerHTML='<div class="res wn">تعذّر تشغيل الكاميرا. اسمح بالكاميرا للموقع من إعدادات المتصفح، أو استخدم رفع صورة QR أو الإدخال اليدوي بالأسفل.</div>';
+  }
+}
+function onScan(txt){
+  const now=Date.now();
+  if(scanBusy||(txt===lastCode&&now-lastAt<5000))return;
+  lastCode=txt;lastAt=now;verify(txt);
+}
+async function verify(code){
+  code=String(code||"").trim();
+  if(!code||scanBusy)return;
+  scanBusy=true;
+  $("sr").innerHTML='<div class="res wn">⏳ جارٍ التحقق…</div>';
+  try{
+    const r=await call("adminScan",token,cur,scanMeal,code);
+    const c=r.s==="ok"?"ok":r.s==="used"?"wn":"er",ic=r.s==="ok"?"✅ ":r.s==="used"?"⚠️ ":"❌ ";
+    $("sr").innerHTML=`<div class="res ${c}">${ic}${esc(r.msg)}${r.name?"<br>"+esc(r.name):""}${r.s==="used"&&r.at?'<br><span class="mut">وقت الاستلام: '+esc(r.at)+"</span>":""}</div>`;
+    try{navigator.vibrate&&navigator.vibrate(r.s==="ok"?120:[80,60,80])}catch(e){}
+    if(r.s==="ok")refresh();
+  }catch(e){
+    if(String(e&&e.message||"").indexOf("auth")>=0)return logout("انتهت الجلسة، سجّل الدخول مرة أخرى.");
+    $("sr").innerHTML='<div class="res er">تعذّر الاتصال، حاول مرة أخرى.</div>';
+  }
+  setTimeout(()=>{scanBusy=false},1200);
+}
+
+function hotelView(){
+  const sup=info.role==="super",hn=info.hotels.find(x=>x.id===cur).name;
+  const guestUrl=BASE+"?h="+cur;
+  $("hd").innerHTML=`<h1>${esc(hn)}</h1>${info.manage?'<button class="sec" id="tg">إدارة الأدمنز (إضافة / حذف)</button>':""}
+  <h2>تسجيل استلام الوجبات (سكان QR)</h2><div class="card"><div class="mut">اختر الوجبة ثم امسح كود QR الخاص بالنزيل. يُقبل فقط كود هذه الوجبة وهذا اليوم.</div>
+  <div class="mbtn" style="margin-top:10px"><button data-m="breakfast">🍳 الفطار</button><button data-m="lunch">🍽️ الغداء</button><button data-m="dinner">🌙 العشاء</button></div>
+  <div id="sc" style="display:none;margin-top:14px"><h2 id="sct" style="margin-top:0"></h2><div id="rd" style="width:100%"></div><div id="fr" style="display:none"></div><div id="sr"></div>
+  <label class="mut">رفع صورة QR (بديل الكاميرا)</label><input type="file" id="sf" accept="image/*">
+  <label class="mut">أو أدخل الكود يدويًا</label><input type="text" id="sm" dir="ltr" placeholder="الصق الكود ثم Enter">
+  <button class="sec" id="sx" style="margin-top:6px">إغلاق السكان</button></div></div>
+  <h2>اختيار اليوم (تقويم)</h2><div class="card"><div class="daybar"><input type="date" id="dd"><button class="sec" id="dt">اليوم</button></div><div class="mut" id="day" style="margin-top:8px"></div><div class="mut">اختر أي يوم لاسترجاع إجمالي الوجبات المستلمة فيه، وتحميل تقريره.</div></div>
+  <h2>إجمالي اليوم المختار (المستلَم)</h2><div class="card grid" id="counts"></div>
+  <h2>تقرير اليوم المختار</h2><div class="card"><button id="ex">تحميل التقرير (Excel)</button><div class="mut" style="margin-top:8px">الملف يحتوي: الاسم، الرقم القومي، أعمدة الوجبات (تم التسليم / فاضي)، وإجمالي كل وجبة في آخر صف.</div><div class="mut" id="em"></div></div>
+  <h2>قائمة النزلاء</h2><div class="card"><div class="mut" id="gc"></div>
+  <p class="mut">ارفع ملف Excel أو CSV يحتوي على عمودين على الأقل: الاسم والرقم القومي (14 رقمًا). رفع قائمة جديدة يستبدل قائمة هذا الفندق فقط.</p>
+  <input type="file" id="f" accept=".xlsx,.xls,.csv"><div id="pv" class="mut"></div>
+  <button id="up" style="display:none;margin-top:8px">اعتماد ورفع القائمة</button>
+  <button id="delRoster" class="sec" style="display:block;margin-top:10px;color:var(--er);border-color:var(--er)">حذف قائمة النزلاء الحالية</button>
+  <div class="mut" style="margin-top:8px">الحذف يمسح بيانات القائمة المستوردة لهذا الفندق فقط، ولا يحذف الطلبات أو حسابات الأدمن.</div></div>
+  <h2>رابط النزلاء</h2><div class="card qr" id="gl"><div class="mut">شارك هذا الرابط (أو الـ QR) مع النزلاء لدخول صفحة الوجبات</div><div class="url" style="margin:8px 0">${esc(guestUrl)}</div><div id="glq"></div><button class="sec noprint" id="gp" style="margin-top:8px">طباعة</button></div>
+  ${info.manage?`<div class="card" id="admcard" style="display:none"><h2 style="margin-top:0">أدمنز الفندق</h2><div id="al"></div><div class="mut" style="margin-top:8px">إضافة أدمن</div><input type="text" id="au" placeholder="اسم المستخدم (إنجليزي)" dir="ltr" autocapitalize="none"><input type="text" id="ap" placeholder="كلمة المرور (8 أحرف على الأقل)" dir="ltr">${sup?'<label><input type="checkbox" id="am2"> السماح له بإضافة وحذف أدمنز هذا الفندق</label><br>':""}<button id="aa" style="margin-top:8px">إضافة</button><div class="mut" id="am"></div></div>`:""}`;
+
+  /* رابط النزلاء + QR */
+  try{const q=qrcode(0,"M");q.addData(guestUrl);q.make();$("glq").innerHTML=q.createSvgTag(5,0).replace("<svg",'<svg style="max-width:200px;width:100%;height:auto"')}catch(e){}
+  $("gp").onclick=()=>window.print();
+
+  /* السكان */
+  document.querySelectorAll(".mbtn button").forEach(b=>b.onclick=()=>openScan(b.dataset.m));
+  $("sx").onclick=async()=>{await stopScan();$("sc").style.display="none"};
+  $("sm").onkeydown=ev=>{if(ev.key==="Enter"){scanBusy=false;verify(ev.target.value);ev.target.value=""}};
+  $("sf").onchange=async ev=>{
+    const f=ev.target.files[0];if(!f)return;
+    try{const tmp=new Html5Qrcode("fr");const txt=await tmp.scanFile(f,false);try{tmp.clear()}catch(e){}scanBusy=false;verify(txt)}
+    catch(e){$("sr").innerHTML='<div class="res er">لم أجد QR في الصورة</div>'}
+    ev.target.value="";
+  };
+
+  /* التقويم */
+  $("dd").value=selDay;
+  $("dd").onchange=()=>{if($("dd").value){selDay=$("dd").value;refresh()}};
+  $("dt").onclick=()=>{selDay=info.today||todayS();$("dd").value=selDay;refresh()};
+
+  $("f").onchange=async ev=>{
+    const f=ev.target.files[0];$("up").style.display="none";if(!f)return;
+    try{
+      const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+      const data=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
+      let ni=0,di=1,st=0;const hd=(data[0]||[]).map(String);
+      const a=hd.findIndex(x=>/اسم|name/i.test(x)),c=hd.findIndex(x=>/قومي|قومى|national|رقم.?هويه|هوية|^id$/i.test(x));
+      if(a>=0&&c>=0){ni=a;di=c;st=1}
+      rows=data.slice(st).map(r=>[String(r[ni]||"").trim(),nidn(r[di]||"")]).filter(r=>r[0]&&r[1].length===14);
+      $("pv").textContent=rows.length?`تمت قراءة ${rows.length} نزيلًا. سيتم استبدال القائمة الحالية لهذا الفندق عند الاعتماد.`:"لم أجد بيانات صحيحة. تأكد من وجود عمودي الاسم والرقم القومي (14 رقمًا).";
+      if(rows.length)$("up").style.display="";
+    }catch(e){$("pv").textContent="تعذّر قراءة الملف."}
+  };
+  $("up").onclick=async()=>{
+    $("up").disabled=true;$("pv").textContent="جارٍ الرفع…";
+    try{const n=await call("adminUpload",token,cur,rows);$("pv").textContent="✓ تم رفع "+n+" نزيل";$("up").style.display="none";refresh()}
+    catch(e){$("pv").textContent="حدث خطأ أثناء الرفع.";$("up").disabled=false}
+  };
+  $("delRoster").onclick=async()=>{
+    if(!confirm("تأكيد حذف قائمة النزلاء الحالية لهذا الفندق؟ لن يتم حذف الطلبات أو حسابات الأدمن."))return;
+    $("delRoster").disabled=true;
+    try{await call("adminDeleteGuests",token,cur);$("pv").textContent="تم حذف قائمة النزلاء لهذا الفندق.";$("gc").textContent="عدد النزلاء المسجلين: 0";$("delRoster").disabled=false;refresh()}
+    catch(e){$("pv").textContent="تعذّر حذف القائمة.";$("delRoster").disabled=false}
+  };
+
+  /* تنزيل تقرير Excel لليوم المختار */
+  $("ex").onclick=async()=>{
+    const d=$("dd").value||selDay;
+    $("ex").disabled=true;$("em").textContent="جارٍ إنشاء الملف…";
+    try{
+      const r=await call("adminReport",token,cur,d);
+      const aoa=[r.header].concat(r.rows,[["الإجمالي",""].concat(r.totals)]);
+      const ws=XLSX.utils.aoa_to_sheet(aoa);
+      ws["!cols"]=[{wch:32},{wch:20},{wch:14},{wch:14},{wch:14}];
+      const wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,ws,"تقرير اليوم");
+      wb.Workbook={Views:[{RTL:true}]};
+      const out=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+      const blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);
+      a.download="iqamati-"+cur+"-"+r.day+".xlsx";
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+      $("em").textContent="تم إنشاء الملف لتاريخ "+r.day+".";
+    }catch(e){$("em").textContent="تعذّر إنشاء التقرير."}
+    $("ex").disabled=false;
+  };
+
+  if(info.manage){
+    $("tg").onclick=()=>{const c=$("admcard");c.style.display=c.style.display==="none"?"":"none"};
+    const loadAdmins=async()=>{
+      const l=await call("sListAdmins",token,cur),al=$("al");al.innerHTML="";if(!l.length)al.textContent="لا يوجد أدمن بعد";
+      l.forEach(x=>{const r=document.createElement("div");r.className="row";
+        const n=document.createElement("span");n.textContent=x.u+(x.manage?" (يدير الأدمنز)":"");r.appendChild(n);
+        const bx=document.createElement("span");
+        if(sup){const m=document.createElement("button");m.textContent=x.manage?"منع الإدارة":"السماح بالإدارة";m.className="sec";m.style.marginLeft="6px";m.onclick=async()=>{m.disabled=true;await call("sSetManage",token,x.u,!x.manage);loadAdmins()};bx.appendChild(m)}
+        if(!x.me){const b=document.createElement("button");b.textContent="حذف";b.className="sec";b.style.cssText="color:var(--er);border-color:var(--er)";b.onclick=async()=>{if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="تأكيد الحذف؟";return}b.disabled=true;await call("sDelAdmin",token,x.u);loadAdmins()};bx.appendChild(b)}
+        r.appendChild(bx);al.appendChild(r)});
+    };
+    loadAdmins();
+    $("aa").onclick=async()=>{
+      $("aa").disabled=true;
+      try{await call("sAddAdmin",token,cur,$("au").value,$("ap").value,sup&&$("am2").checked);$("au").value=$("ap").value="";$("am").textContent="✓ تمت الإضافة";loadAdmins()}
+      catch(e){$("am").textContent="تعذّرت الإضافة: تأكد من الاسم (إنجليزي، 3 أحرف على الأقل) وكلمة المرور (8 أحرف) وأن الاسم غير مستخدم."}
+      $("aa").disabled=false;
+    };
+  }
+  refresh();
+}
+async function refresh(){
+  if(!cur||!$("counts"))return;
+  clearTimeout(timer);
+  if(document.hidden){timer=setTimeout(refresh,10000);return}
+  const reqDay=selDay;
+  try{
+    const d=await call("adminData",token,cur,reqDay);
+    if(reqDay!==selDay||!$("counts"))return;
+    $("day").textContent=(d.day===d.today?"اليوم الحالي: ":"يوم سابق / مختار: ")+d.day;
+    $("counts").innerHTML=Object.entries(d.counts).map(([m,c])=>`<div><div class="num">${c}</div><div class="mut">${m}</div></div>`).join("");
+    $("gc").textContent="عدد النزلاء المسجلين: "+d.guests;
+    clearTimeout(timer);timer=setTimeout(refresh,10000);
+  }catch(e){logout("انتهت الجلسة، سجّل الدخول مرة أخرى.")}
+}
+if(PAGE==="admin")token?start():loginView();
+else guest();
+</script>
+</body>
+</html>
